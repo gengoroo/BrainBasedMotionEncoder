@@ -282,7 +282,7 @@ function makeCC_GPU_file(fn_movie, pn_movie, pn_CC, InfoEncoder, InfoMovie, vara
                 %-------------------------------------------------
                 %-------------------------------------------------
                 %CC_allcut(:,:,:,id_cut) = CC;
-                fprintf('\n');
+                %fprintf('\n');
             end
             SumCC = reshape(sum(sum(CC_allcut,2),1),size(CC_allcut,3),size(CC_allcut,4));
             AveSumCC = mean(SumCC,2);

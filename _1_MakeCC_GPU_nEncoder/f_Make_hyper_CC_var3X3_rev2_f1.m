@@ -1,5 +1,4 @@
-% Make_hyper_CC_var3x3
-% シフトを３ｘ３種類行い、それぞれでclassifyをしてvoteする
+% Encode movies by shifting encoder position [n x n subgrid positions]
 
 function fn_full_CC_hyper_stack = f_Make_hyper_CC_var3X3_rev2_f1(pn_CC,varargin)
 
@@ -11,14 +10,12 @@ function fn_full_CC_hyper_stack = f_Make_hyper_CC_var3X3_rev2_f1(pn_CC,varargin)
         end
     end
 
-    %nCh = 3; %2026.12.09 Color Ch=> MonoChro
-    nCh = 1; %2026.12.09 Color Ch=> MonoChro
+    nCh = 1; %2026.12.09 Color Ch 3=>1 MonoChro
     y_margin = 1;% for cube
     x_margin = 1;% for cube
     
     if ~exist('pn_im_stack','var')
         pn_def = 'Z:\';
-        %pn_select = uigetdir(pn_def,'Select top folder containing many CC data');
         FileList = dir(fullfile(pn_CC,'*crop*crop*'));
         if isempty(FileList)%クロップしていない場合全て選択
             FileList = dir(fullfile(pn_CC,'*'));
@@ -34,12 +31,9 @@ function fn_full_CC_hyper_stack = f_Make_hyper_CC_var3X3_rev2_f1(pn_CC,varargin)
 
         for ii = 1:numel(ListDirID)
             ListDir{ii} = strcat(pn_CC, '\', FileList(ListDirID(ii)).name);
-            %fprintf('%d: %s\n',ii,FileList(ListDirID(ii)).name);%2026.11.24
         end
-        %ListDirSelect = input('Select Dir List to calc CC\n');
         ListDirSelect = 1:numel(ListDir);% select all folder automatic
         pn_im_stack = ListDir(ListDirSelect);
-        %tag = input('type tag\n','s');
         tag = '';
     end
     
@@ -57,7 +51,6 @@ function fn_full_CC_hyper_stack = f_Make_hyper_CC_var3X3_rev2_f1(pn_CC,varargin)
 
             load(fn_CC_allcut_full);
             if exist('dOFFvsON','var')%2024.02.03
-                %ListSliceSel = select_SliceOf(dOFFvsON);%2026.11.23
                 ListSliceSel = select_SliceOf_v3(dOFFvsON);%2026.11.23
             end
 
@@ -245,7 +238,7 @@ function fn_full_CC_hyper_stack = f_Make_hyper_CC_var3X3_rev2_f1(pn_CC,varargin)
             slice_added_last = size(CC_hyper_stack,3);
             n_addes_slice = size(CC_rev_hyper,3) - (startslice-1);
             slice_previously_present = (slice_added_last - n_addes_slice);
-            for id_slice = slice_previously_present + 1: slice_added_last;
+            for id_slice = slice_previously_present + 1: slice_added_last
                 [a, b] = fileparts(pn_im_stack{id_dataset});%???????
                 ListFnMovie{id_slice} = b;
                 ListCutNumber{id_slice} = id_slice - slice_previously_present;
@@ -259,6 +252,7 @@ function fn_full_CC_hyper_stack = f_Make_hyper_CC_var3X3_rev2_f1(pn_CC,varargin)
     pn_parent_cc = fileparts(pn_im_stack{1});
     save(strcat(pn_parent_cc,'\CC_hyper_stack.mat'),'CC_rev_hyper_stack','CC_hyper_stack','pn_im_stack','CC_var_rev_hyper_stack','CCoff_var_rev_hyper_stack','CC_var_rev_hyper_offmatch_stack','CC_var_rev_hyper_maxoffcc_stack','CC_var_hyper_stack','CCoff_var_hyper_stack','CC_var_hyper_offmatch_stack','CC_var_hyper_maxoffcc_stack','CC_var_rev_hyper_min_stack','CC_var_hyper_min_stack','CC_var_rev_hyper_max_stack','CC_var_hyper_max_stack','CC_stack','CC_var_stack','-v7.3');%2026_11_02 -v7.3
     fn_full_CC_hyper_stack = strcat(pn_parent_cc,'\CC_hyper_stack.mat');
+    fprintf('Saved as %s\n',fn_full_CC_hyper_stack);
     %--------------------------------------------------------------------------------------------------------
     %--------------------------------------------------------------------------------------------------------
     fprintf('Writing CC_rev_hyper images\n');%2026.11.24
@@ -266,7 +260,6 @@ function fn_full_CC_hyper_stack = f_Make_hyper_CC_var3X3_rev2_f1(pn_CC,varargin)
     mkdir(pn_rev_hyper);
     factor1 = 1;%1/(max(max(max(CC_rev_hyper_stack))));
     parfor ii = 1:size(CC_rev_hyper_stack,3)
-        %fn_cut = [ListMovieCut(ii).fn_movie(1:end-4),'cut',num2str(ListMovieCut(ii).id_cut),'frame' num2str(ListMovieCut(ii).frames)];
         fn_cut = strcat(ListFnMovie{ii},'cut',num2str(ListCutNumber{ii}));
 	    imwrite(factor1*CC_rev_hyper_stack(:,:,ii),strcat(pn_rev_hyper, '\', fn_cut, '.tif'));   
     end
@@ -275,7 +268,6 @@ function fn_full_CC_hyper_stack = f_Make_hyper_CC_var3X3_rev2_f1(pn_CC,varargin)
     mkdir(pn_hyper);
     factor1 = 1;%1/(max(max(max(CC_hyper_stack))));
     parfor ii = 1:size(CC_hyper_stack,3)
-        %fn_cut = [ListMovieCut(ii).fn_movie(1:end-4),'cut',num2str(ListMovieCut(ii).id_cut),'frame' num2str(ListMovieCut(ii).frames)];
         fn_cut = strcat(ListFnMovie{ii},'cut',num2str(ListCutNumber{ii}));
 	    imwrite(factor1*CC_hyper_stack(:,:,ii),strcat(pn_hyper, '\', fn_cut, '.tif'));   
     end
@@ -287,57 +279,48 @@ function fn_full_CC_hyper_stack = f_Make_hyper_CC_var3X3_rev2_f1(pn_CC,varargin)
     pn_var_rev_hyper = strcat(pn_parent_cc,'\CC_var_rev_hyper', tag);
     mkdir(pn_var_rev_hyper);
     factor1 = 1;%1/max((max(max(max(CC_var_rev_hyper_stack)))));
+    nColorCh = 1;% 3=>1 to accomodate any shift step #
     parfor ii = 1:size(CC_var_rev_hyper_stack,4)
-        %fn_cut = [ListMovieCut(ii).fn_movie(1:end-4),'cut',num2str(ListMovieCut(ii).id_cut),'frame' num2str(ListMovieCut(ii).frames)];
         fn_cut = strcat(ListFnMovie{ii},'cut',num2str(ListCutNumber{ii}));
     
         im_write_temp = factor1*CC_var_rev_hyper_stack(:,:,:,ii);
-        %im_write = zeros([size(im_write_temp,1),size(im_write_temp,2),3]);%3 dim Zero Matris 2026.12.09ここを1Chスタックに変更して３の倍数でないシフト数に対応
-        im_write = zeros([size(im_write_temp,1),size(im_write_temp,2),1]);%3 dim Zero Matris 2026.12.09ここを1Chスタックに変更して３の倍数でないシフト数に対応
+        im_write = zeros([size(im_write_temp,1),size(im_write_temp,2),nColorCh]);
         for id_ch = 1:size(im_write_temp,3)
             im_write(:,:,id_ch) = im_write_temp(:,:,id_ch);
         end
     
-        %if size(im_write_temp,3) <= 3%3Chを超えると一気に書き込めない
-        %if size(im_write_temp,3) <= 1%3Chを超えると一気に書き込めない モノクロに変更　2026.12.09
-	    %    imwrite(im_write,strcat(pn_var_rev_hyper, '\', fn_cut, '.tif'));  
-        %else
-            for id_ch = 1:size(im_write,3)
-                if id_ch == 1
-                    imwrite(im_write(:,:,id_ch),strcat(pn_var_rev_hyper, '\', fn_cut, '.tif'));  
-                else
-                    imwrite(im_write(:,:,id_ch),strcat(pn_var_rev_hyper, '\', fn_cut, '.tif'),'writemode','append');  
-                end
+        for id_ch = 1:size(im_write,3)
+            if id_ch == 1
+                imwrite(im_write(:,:,id_ch),strcat(pn_var_rev_hyper, '\', fn_cut, '.tif'));  
+            else
+                imwrite(im_write(:,:,id_ch),strcat(pn_var_rev_hyper, '\', fn_cut, '.tif'),'writemode','append');  
             end
-        %end
+        end
+
     end
 
     fprintf('Writing CC_var_hyper images\n');%2026.11.24
     pn_var_hyper = strcat(pn_parent_cc,'\CC_var_hyper', tag);
     mkdir(pn_var_hyper);
     factor1 = 1;%1/max(max(max(max(CC_var_hyper_stack))));
+    nColorCh = 1;% 3=>1 to accomodate any shift step #
     parfor ii = 1:size(CC_var_hyper_stack,4)
-        %fn_cut = [ListMovieCut(ii).fn_movie(1:end-4),'cut',num2str(ListMovieCut(ii).id_cut),'frame' num2str(ListMovieCut(ii).frames)];
         fn_cut = strcat(ListFnMovie{ii},'cut',num2str(ListCutNumber{ii}));
     
         im_write_temp = factor1*CC_var_hyper_stack(:,:,:,ii);
-        %im_write = zeros([size(im_write_temp,1),size(im_write_temp,2),3]);%3 dim Zero Matris 2026.12.09ここを1Chスタックに変更して３の倍数でないシフト数に対応
-        im_write = zeros([size(im_write_temp,1),size(im_write_temp,2),1]);%3 dim Zero Matris 2026.12.09ここを1Chスタックに変更して３の倍数でないシフト数に対応
+        im_write = zeros([size(im_write_temp,1),size(im_write_temp,2),nColorCh]);
         for id_ch = 1:size(im_write_temp,3)
             im_write(:,:,id_ch) = im_write_temp(:,:,id_ch);
         end
-        % size(im_write_temp,3) <= 3%3Chを超えると一気に書き込めない
-        %if size(im_write_temp,3) <= 1%3Chを超えると一気に書き込めない 2026.12.09モノクロに変更
-	    %    imwrite(im_write,strcat(pn_var_hyper, '\', fn_cut, '.tif')); 
-        %else
-            for id_ch = 1:size(im_write,3)
-                if id_ch == 1
-                    imwrite(im_write(:,:,id_ch),strcat(pn_var_hyper, '\', fn_cut, '.tif'));  
-                else
-                    imwrite(im_write(:,:,id_ch),strcat(pn_var_hyper, '\', fn_cut, '.tif'),'writemode','append');  
-                end
+
+        for id_ch = 1:size(im_write,3)
+            if id_ch == 1
+                imwrite(im_write(:,:,id_ch),strcat(pn_var_hyper, '\', fn_cut, '.tif'));  
+            else
+                imwrite(im_write(:,:,id_ch),strcat(pn_var_hyper, '\', fn_cut, '.tif'),'writemode','append');  
             end
-        %end
+        end
+
     end
 
     pn = strcat(pn_parent_cc,'\CC_var_rev_hyper_offmatch', tag);%2024.02.04
@@ -548,7 +531,6 @@ function fn_full_CC_hyper_stack = f_Make_hyper_CC_var3X3_rev2_f1(pn_CC,varargin)
 end
 
 function var_hyper_OFF_writer(CC_var_hyper_stack,pn_var_rev_hyper,ListFnMovie,ListCutNumber)
-    %pn_var_rev_hyper = strcat(pn_parent_cc,'\CC_var_rev_hyper', tag);
     pn_save = strcat(pn_var_rev_hyper, '\SliceOf1Ch1\all');
     mkdir(pn_save);
     factor1 = 1;%1/max((max(max(max(CC_var_rev_hyper_stack)))));

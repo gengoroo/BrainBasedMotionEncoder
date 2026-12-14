@@ -48,13 +48,6 @@ function Plot_train_batch()
     tok = regexp(out,'(\d+)\s+physical cores','tokens','once');
     numPhysicalCores = str2double(tok{1});
     c.NumWorkers = numPhysicalCores;
-    if exist('R:\','dir')
-        tempDir = 'R:\MATLABTemp';
-        if ~exist(tempDir,'dir')
-            mkdir(tempDir);
-        end
-        c.JobStorageLocation = tempDir;
-    end
 
     g = gpuDevice;
     fprintf('%s detected\n',g.Name)

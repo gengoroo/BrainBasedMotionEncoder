@@ -1,12 +1,12 @@
 %scan_RF_size
-function [List_sel, max_side , max_frame, Range, List_side, List_dur]= define_filter_size(MOV_onoff)
+function [List_sel, max_side , max_frame, Range, List_side, List_dur, Peak]= define_filter_size(MOV_onoff)
 
     List = 1:numel(MOV_onoff);
     List_temp = List;
     yn_stop = 'n';
     Range = [];
     while(yn_stop ~= 'y')
-        [idx, max_side, max_frame, Range] = f_define_filter_size(MOV_onoff(List_temp),'Range',Range);
+        [idx, max_side, max_frame, Range, Peak] = f_define_filter_size(MOV_onoff(List_temp),'Range',Range);
         List_temp = List_temp(idx);
         yn_stop = input('Stop selection y/n, just enter = y?','s');
         if isempty(yn_stop)
@@ -24,7 +24,7 @@ function [List_sel, max_side , max_frame, Range, List_side, List_dur]= define_fi
     end
 
 end
-function [Idx_sel, max_side, max_frame, Range]= f_define_filter_size(MOV_onoff,varargin)
+function [Idx_sel, max_side, max_frame, Range, Peak]= f_define_filter_size(MOV_onoff,varargin)
 
     for ii = 1:nargin-1
         if strcmp('Range',varargin{ii})
@@ -57,18 +57,22 @@ function [Idx_sel, max_side, max_frame, Range]= f_define_filter_size(MOV_onoff,v
     figure('Name','SideSize,nFrames,PoleDist');
     movegui(gcf,'northwest')
     
-    subplot(3,2,1);hold on;
+    subplot(3,3,1);hold on;
+    [Peak.side, alpha_side, side_mode, side_prc] = fitSkewNormalPeak(List_side);
+    
+    if 1==2
     histogram(List_side);
     plot(side_mode,0,'*');
     plot(side_prc,[0, 0, 0],'+');
     text(side_mode,0,['mode=' num2str(side_mode)]);
     text(side_prc,[0, 0, 0],cellstr(string(side_prc)));
+    end
     xlabel('Pixels');
     ylabel('Count');
     title('SideSize');
     
     % CDF
-    subplot(3,2,2);hold on;
+    subplot(3,3,2);hold on;
     cdfplot(List_side);
     plot(side_mode,0,'*');
     plot(side_prc,[0, 0, 0],'+');
@@ -81,20 +85,29 @@ function [Idx_sel, max_side, max_frame, Range]= f_define_filter_size(MOV_onoff,v
     title('CDF');
     grid on;
 
+    subplot(3,3,3);hold on;
+    scatter(List_side, List_dur, '.');
+    xlabel('Side Pixels');
+    ylabel('Frames');
+    grid on;
+
     % Histogram
     %figure('Name','N Frames');
-    subplot(3,2,3);hold on;
+    subplot(3,3,4);hold on;
+    [Peak.dur, alpha_dur, dur_mode, dur_prc] = fitSkewNormalPeak(List_dur);
+    if 1==2
     histogram(List_dur);
     plot(dur_mode,0,'*');
     plot(dur_prc,[0, 0, 0],'+');
     text(dur_mode,0,['mode=' num2str(dur_mode)]);
     text(dur_prc,[0, 0, 0],cellstr(string(dur_prc)));
+    end
     xlabel('Frames');
     ylabel('Count');
     title('nFrames');
     
     % CDF
-    subplot(3,2,4);hold on;
+    subplot(3,3,5);hold on;
     cdfplot(List_dur);
     plot(dur_mode,0,'*');
     plot(dur_prc,[0, 0, 0],'+');
@@ -107,20 +120,29 @@ function [Idx_sel, max_side, max_frame, Range]= f_define_filter_size(MOV_onoff,v
     title('CDF');
     grid on;
 
+    subplot(3,3,6);hold on;
+    scatter(List_dist_poles, List_dur, '.');
+    xlabel('DistPoles Pixels');
+    ylabel('Frames');
+    grid on;
+
      % Histogram
     %('Name','Pole Distance');
-    subplot(3,2,5);hold on;
+    subplot(3,3,7);hold on;
+    [Peak.pole, alpha_pole, pole_mode, pole_prc] = fitSkewNormalPeak(List_dist_poles);
+    if 1==2
     histogram(List_dist_poles);
     plot(pole_mode,0,'*');
     plot(pole_prc,[0, 0, 0],'+');
     text(pole_mode,0,['mode=' num2str(pole_mode)]);
     text(pole_prc,[0, 0, 0],cellstr(string(pole_prc)));
+    end
     xlabel('Pixels');
     ylabel('Count');
     title('PoleDist');
     
     % CDF
-    subplot(3,2,6);hold on;
+    subplot(3,3,8);hold on;
     cdfplot(List_dist_poles);
     plot(pole_mode,0,'*');
     plot(pole_prc,[0, 0, 0],'+');
@@ -131,6 +153,12 @@ function [Idx_sel, max_side, max_frame, Range]= f_define_filter_size(MOV_onoff,v
     yt = yticks;                    % 現在のtick値取得
     yticklabels(string(round(yt*numel(List_side))));
     title('CDF');
+    grid on;
+
+    subplot(3,3,9);hold on;
+    scatter(List_side, List_dist_poles, '.');
+    xlabel('Side Pixels');
+    ylabel('DistPoles Pixels');
     grid on;
 
     Side_range = input('Determine [min max] Filter size (1st dim) of encoder []:all range \n');

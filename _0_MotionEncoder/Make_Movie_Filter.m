@@ -5,13 +5,6 @@ out = evalc('feature(''numcores'')');
 tok = regexp(out,'(\d+)\s+physical cores','tokens','once');
 numPhysicalCores = str2double(tok{1});
 c.NumWorkers = numPhysicalCores;
-if exist('R:\','dir')
-    tempDir = 'R:\MATLABTemp';
-    if ~exist(tempDir,'dir')
-        mkdir(tempDir);
-    end
-    c.JobStorageLocation = tempDir;
-end
 
 %2026_11_01 エンコーダのサイズを手動指定（大きすぎると精度下がるため）
 %-------------------------------------------------------------------------
@@ -490,10 +483,12 @@ h_start = gcf;
 for id_wb = 1:numel(List_selectWB)
     fprintf('Configuration for %s center encoder\n',List_selectWB{id_wb});
     selectWB = List_selectWB{id_wb};
-    [List_sel.(selectWB), Max_side_temp, Max_frame_temp, Range_encoder.(selectWB), List_side, List_dur]= define_filter_size(MOV_onoff_stack.(selectWB));
+    [List_sel.(selectWB), Max_side_temp, Max_frame_temp, Range_encoder.(selectWB), List_side, List_dur, Peak]= define_filter_size(MOV_onoff_stack.(selectWB));
 
-    default_side = uint8(round(1.3*mode(List_side)));
-    Max_side.(selectWB) = input(['Type Encoder side crop size, just enter: 1.3*mode(List_side)=' num2str(default_side) '\n']);
+    %default_side = uint8(round(1.3*mode(List_side)));
+    %Max_side.(selectWB) = input(['Type Encoder side crop size, just enter: 1.3*mode(List_side)=' num2str(default_side) '\n']);
+    default_side = uint8(round(Peak.side));
+    Max_side.(selectWB) = input(['Type Encoder side crop size, just enter: SkewNormalPeak(data)=' num2str(Peak.side) '\n']);
     if isempty(Max_side.(selectWB))
         Max_side.(selectWB) = default_side;
     end
@@ -508,7 +503,7 @@ for id_wb = 1:numel(List_selectWB)
 end
 
 %SOM前処理指定
-sel_SOM = input('1:Embedding 3D CNN before SOM [not good] 2:SOM only [good], just enter = 2\n');
+sel_SOM = input('1:Embedding 3D CNN before SOM [not good] 2:SOM only [good] 3:Random selection, just enter = 2\n');
 if isempty(sel_SOM)
     sel_SOM = 2;
 end
@@ -570,25 +565,30 @@ for id_wb = 1:numel(List_selectWB)
         case 2
             [MOV_som, rep_vec, netSOM, ListFig, SideEncoder]= som_movie_filter(MOV_adjust,'yn_normW',yn_normW,'yn_plot',yn_plot);%自己組織化して、入力と結果表示 2024.02.03 SideEncoder
             Embedding = reshape(MOV_adjust,[],size(MOV_adjust,4))';
+
+        case 3
+            ListSelect = randperm(size(MOV_adjust,4),64);
+            MOV_som = MOV_adjust(:,:,:,ListSelect);
     end
     %MOV_som = align_RF_t(MOV_som,selectWB);
 
     DataBase_SOM.(selectWB).MOV_som{id_data_som} = MOV_som;
-    DataBase_SOM.(selectWB).net{id_data_som} = netSOM;
-    DataBase_SOM.(selectWB).rep_vec{id_data_som} = netSOM.IW{1};%rep_vec;
     DataBase_SOM.(selectWB).MOV_adjust{id_data_som} = MOV_adjust;
     DataBase_SOM.(selectWB).SideEncoder = [size(MOV_adjust,1), size(MOV_adjust,2)];%SideEncoder;%2024.02.03 SideEncoder
     if sel_SOM ==1 
         DataBase_SOM.(selectWB).Model{id_data_som} = Model;
     end
+    if (sel_SOM ==1)||(sel_SOM ==2)
+        DataBase_SOM.(selectWB).net{id_data_som} = netSOM;
+        DataBase_SOM.(selectWB).rep_vec{id_data_som} = netSOM.IW{1};%rep_vec;
 
-    figure;plotsomnd(netSOM);h=gcf;h.Name = [h.Name, selectWB, '-Cen Wdist'];
-    figure;plotsomhits(netSOM,Embedding);h=gcf;h.Name = [h.Name, selectWB, '-Cen hits'];
-    figure;plotsompos(netSOM,Embedding);h=gcf;h.Name = [h.Name, selectWB, '-Cen Wpos'];
-    if yn_plot_som_plane == 'y'
-        figure('Name',[selectWB, '-Cen planes']);plotsomplanes(netSOM);
+        figure;plotsomnd(netSOM);h=gcf;h.Name = [h.Name, selectWB, '-Cen Wdist'];
+        figure;plotsomhits(netSOM,Embedding);h=gcf;h.Name = [h.Name, selectWB, '-Cen hits'];
+        figure;plotsompos(netSOM,Embedding);h=gcf;h.Name = [h.Name, selectWB, '-Cen Wpos'];
+        if yn_plot_som_plane == 'y'
+            figure('Name',[selectWB, '-Cen planes']);plotsomplanes(netSOM);
+        end
     end
-
 end
 h_end = gcf;
 save([pn_save '\DataBase_SOM.mat'],'DataBase_SOM');
