@@ -176,6 +176,7 @@ function [pn_CC, tag] = f_MakeMovieFilterSeq3x3_cube_GPU_nEncoder(pn_movie,varar
         fprintf('Flipping Pix Int for RFs that do not follow ON-OFF or OFF-ON rule\n');
         fprintf('These RFs are %s-centered\n',selectWB);
         MF.RFMap = align_RF_t(MF.RFMap,selectWB);
+        tag = [tag,'_alignT'];
     end
       
     nFilter = size(MF.RFMap,4);
@@ -188,9 +189,13 @@ function [pn_CC, tag] = f_MakeMovieFilterSeq3x3_cube_GPU_nEncoder(pn_movie,varar
     ListONPeak = max(ListSumON,[],1);
     
     if MF.ListUsedEncoderID ~= 0
-        for id_filter = 1:nFilter
-            ListOFFPeakFrame(id_filter) = find(ListSumOFf(:,id_filter)==ListOFFPeak(id_filter));
-            ListONPeakFrame(id_filter) = find(ListSumON(:,id_filter)==ListONPeak(id_filter));
+        try
+            for id_filter = 1:nFilter
+                ListOFFPeakFrame(id_filter) = find(ListSumOFf(:,id_filter)==ListOFFPeak(id_filter));
+                ListONPeakFrame(id_filter) = find(ListSumON(:,id_filter)==ListONPeak(id_filter));
+            end
+        catch
+            error('These encoder do not include both ON and OFF components. Remake Encoders by limiting ON-OFF interval < trimmed frame length of encoders\n');
         end
     else
         ListOFFPeakFrame(1) =size(MF.RFMap,3);%最後

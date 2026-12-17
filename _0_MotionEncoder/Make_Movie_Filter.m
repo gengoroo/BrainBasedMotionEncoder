@@ -567,7 +567,17 @@ for id_wb = 1:numel(List_selectWB)
             Embedding = reshape(MOV_adjust,[],size(MOV_adjust,4))';
 
         case 3
-            ListSelect = randperm(size(MOV_adjust,4),64);
+            fprintf('Available N of encorders is %d\n', size(MOV_adjust,4));
+            nRndSelect = input(['How many encoders to use for ' selectWB '-centered encoder?, Should be square of an integer\n']);
+            if size(MOV_adjust,4) < nRndSelect
+                fprintf('Duplicated sampling because N encoder is less than 64\n');
+                rng(0);
+                ListSelect = randi(size(MOV_adjust,4),1,nRndSelect);%2026.12.16 duplicated selection
+            else
+                rng(0);
+                ListSelect = randperm(size(MOV_adjust,4),nRndSelect);%2026.12.16 non duplicated selection
+            end
+
             MOV_som = MOV_adjust(:,:,:,ListSelect);
     end
     %MOV_som = align_RF_t(MOV_som,selectWB);
