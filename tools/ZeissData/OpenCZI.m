@@ -1,149 +1,200 @@
-clear;
-close all;
+function OpenCZI(varargin)
+    %default
+    yn_batch = 'n';
 
-fn_m = mfilename('fullpath');
-[pn_m, fn_m] = fileparts(fn_m);
-pn_def = [];
-if exist([pn_m '\datapath.mat'],'file')
-    load([pn_m '\datapath.mat']);
-end
+    for ii = 1:nargin
 
-try
-    [file,path] = uigetfile([pn_def, '\*.czi']);
-catch
-    [file,path] = uigetfile('*.czi');
-end
-
-pn_def = path;
-save([pn_m '\datapath.mat'],'pn_def');
-
-%-------------------------------------------------------------------------------------
-reader = BioformatsImage(fullfile(path,file));
-
-img0 = reader.getPlane(1,1,1);
-[ny,nx] = size(img0);
-MOV = zeros(ny,nx,3,reader.sizeT,'like',img0);
-for t = 1:102
-    for c = 1:2
-        MOV(:,:,c,t) = reader.getPlane(1,c,t);
-    end
-end
-
-%-------------------------------------------------------------------------
-% Show movie player
-scr = get(groot,'ScreenSize');
-h = implay(mat2gray(MOV(:,:,:,:)));
-h.Parent.Name = sprintf('All Channel');
-h.Parent.Position(4) = h.Parent.Position(3);
-h.Parent.Position(2) = scr(4) - h.Parent.Position(4)-100;
-h.Parent.Position(1) = 0;
-nCh = size(MOV,3);
-for id_ch = 1:nCh
-    h = implay(mat2gray(MOV(:,:,id_ch,:)));
-    h.Parent.Name = sprintf('Channel %d', id_ch);
-    h.Parent.Position(4) = h.Parent.Position(3);
-    h.Parent.Position(2) = scr(4) - h.Parent.Position(4)-100;
-    h.Parent.Position(1) = (id_ch)*h.Parent.Position(3);
-end
-%----------------------------------------------------------------------
-fprintf('MOV size is [%d, %d, %dCh, %dFrames]\n',size(MOV,1),size(MOV,2),size(MOV,3),size(MOV,4));
-ListCh = input('Type Ch list for analysis\n');
-%----------------------------------------------------------------------
-nPixBlock = input('nPix of one block\n');
-nFrameBlock = input('How many frames are imported [from 1st], just enter = all frames\n');
-if isempty(nFrameBlock)
-    nFrameBlock = size(MOV,4);
-end
-%----------------------------------------------------------------------
-tag = input('Add tag for filenames\n','s');
-tag = [tag, '_'];
-%----------------------------------------------------------------------
-
-for id_ch = 1:numel(ListCh)
-    ch_analyze = ListCh(id_ch);
-    [ListActiveIdx{id_ch}, AveMap{id_ch}, AvedMap{id_ch}] = idx_active_block(MOV, ch_analyze, nPixBlock, nFrameBlock);
-    fprintf('Active block of Ch%d is %d\n', ch_analyze, ListActiveIdx{id_ch});
-end
-
-% Common within all CHs
-idx_integ = ListActiveIdx{1};
-for k = 2:numel(ListActiveIdx)
-    idx_integ = intersect(idx_integ,ListActiveIdx{k});
-end
-fprintf('Intersect of active blocks are %d\n', idx_integ);
-
-for id_ch = 1:numel(ListCh)
-    ch_analyze = ListCh(id_ch);
-
-    [row, col] = ind2sub(size(AvedMap{id_ch}), idx_integ);
-    Pos = [row(:), col(:)];
-    Pos(:,1) = size(AvedMap{id_ch},1) -  Pos(:,1) +1;%1次元目反転
-    
-    %-------------------------------------------------------------------------------------
-    nFrame = size(MOV,4);
-    blockH = nPixBlock;
-    blockW = nPixBlock;
-    nRow = floor(size(MOV,1)/blockH);
-    nCol = floor(size(MOV,2)/blockW);
-    
-    %figure(h_ave); hold on;
-    for id_pos = 1:size(Pos,1)
-        r = Pos(id_pos,1);
-        c = Pos(id_pos,2); 
-    
-        if (r*blockH <= size(MOV,1))&&(c*blockH <= size(MOV,2))
-            MOV_split(:,:,:,id_pos) = ...
-            MOV((r-1)*blockH+1:r*blockH,...
-                (c-1)*blockW+1:c*blockW,ch_analyze,1:min(nFrame,nFrameBlock));
+        if strcmp(varargin{ii},'path')
+            path = varargin{ii+1};
         end
-        %text((c-1)*blockW+1,size(MOV,1)-(r-1)*blockH+1,[num2str(id_pos) ':' num2str(Pos(id_pos,:))],'Color','w');
-        %text(c*blockW,size(MOV,1)-r*blockH,[num2str(id_pos)],'Color','w');%左右反転上下逆転
+
+        if strcmp(varargin{ii},'file')
+            file = varargin{ii+1};
+        end
+
+        if strcmp(varargin{ii},'yn_batch')
+            yn_batch = varargin{ii+1};
+        end
+
+        if strcmp(varargin{ii},'ListCh')
+            ListCh = varargin{ii+1};
+        end
+
+        if strcmp(varargin{ii},'nPixBlock')
+            nPixBlock = varargin{ii+1};
+        end
+
+        if strcmp(varargin{ii},'nFrameBlock')
+            nFrameBlock = varargin{ii+1};
+        end
+        
+        if strcmp(varargin{ii},'tag')
+            tag = varargin{ii+1};
+        end
     end
-    
+
+
     %-------------------------------------------------------------------------------------
-    % 保存先フォルダ
-    outDir = [path '\' file(1:end-4) 'SplCh' num2str(ch_analyze)];
-    if ~exist(outDir,'dir')
-        mkdir(outDir);
+    if ~exist('file','var')
+        [file, path] = uigetfile('*.czi', 'select *CZI');
+    end
+
+    reader = BioformatsImage(fullfile(path,file));
+    nT = reader.sizeT;
+    nC = reader.sizeC;
+
+    img0 = reader.getPlane(1,1,1);
+    [ny,nx] = size(img0);
+    MOV = zeros(ny,nx,3,reader.sizeT,'like',img0);
+    for t = 1:nT
+        for c = 1:nC
+            MOV(:,:,c,t) = reader.getPlane(1,c,t);
+        end
     end
     
-    fps = 30; % フレームレート(適宜変更)
-    for id_pos = 1:size(MOV_split,4)
+    %img0 = reader.getPlane(1,1,1);
+    %[ny,nx] = size(img0);
+    %MOV = zeros(ny,nx,3,reader.sizeT,'like',img0);
+    %for t = 1:102
+    %    for c = 1:2
+    %        MOV(:,:,c,t) = reader.getPlane(1,c,t);
+    %    end
+    %end
     
-        % 動画データ取得
-        movieData = double(MOV_split(:,:,:,id_pos));
-        % 動画全体で輝度範囲を決定
-        vmin = min(movieData(:));
-        vmax = max(movieData(:));
+    %-------------------------------------------------------------------------
+    % Show movie player
+    if yn_batch == 'n'
+        scr = get(groot,'ScreenSize');
+        h = implay(mat2gray(MOV(:,:,:,:)));
+        h.Parent.Name = sprintf('All Channel');
+        h.Parent.Position(4) = h.Parent.Position(3);
+        h.Parent.Position(2) = scr(4) - h.Parent.Position(4)-100;
+        h.Parent.Position(1) = 0;
+        nCh = size(MOV,3);
+        for id_ch = 1:nCh
+            h = implay(mat2gray(MOV(:,:,id_ch,:)));
+            h.Parent.Name = sprintf('Channel %d', id_ch);
+            h.Parent.Position(4) = h.Parent.Position(3);
+            h.Parent.Position(2) = scr(4) - h.Parent.Position(4)-100;
+            h.Parent.Position(1) = (id_ch)*h.Parent.Position(3);
+        end
+    end
+    %----------------------------------------------------------------------
+    fprintf('MOV size is [%d, %d, %dCh, %dFrames]\n',size(MOV,1),size(MOV,2),size(MOV,3),size(MOV,4));
+    if ~exist('ListCh','var')
+        ListCh = input('Type Ch list for analysis\n');
+    end
+    %----------------------------------------------------------------------
+    if ~exist('nPixBlock','var')
+        nPixBlock = input('nPix of one block\n');
+    end
+
+    if ~exist('nFrameBlock','var')
+        nFrameBlock = input('How many frames are imported [from 1st], just enter = all frames\n');
+    end
+    if isempty(nFrameBlock)
+        nFrameBlock = size(MOV,4);
+    end
+    %----------------------------------------------------------------------
+    if ~exist('tag','var')
+        tag = input('Add tag for filenames\n','s');
+    end
+    tag = [tag, '_'];
+    %----------------------------------------------------------------------
     
-        % AVIファイル作成
-        outFile = fullfile(outDir, sprintf([tag, 'MOV_%03d.avi'], id_pos));
+    for id_ch = 1:numel(ListCh)
+        ch_analyze = ListCh(id_ch);
+        [ListActiveIdx{id_ch}, AveMap{id_ch}, AvedMap{id_ch}] = idx_active_block(MOV, ch_analyze, nPixBlock, nFrameBlock);
+        fprintf('Active block of Ch%d is %d\n', ch_analyze, ListActiveIdx{id_ch});
+    end
     
-        v = VideoWriter(outFile,'Motion JPEG AVI');
-        v.FrameRate = fps;
-        open(v);
+    % Common within all CHs
+    idx_integ = ListActiveIdx{1};
+    for k = 2:numel(ListActiveIdx)
+        idx_integ = intersect(idx_integ,ListActiveIdx{k});
+    end
+    fprintf('Intersect of active blocks are %d\n', idx_integ);
     
-        % 各フレームを書き込み
-        for f = 1:size(movieData,3)
+    for id_ch = 1:numel(ListCh)
+        ch_analyze = ListCh(id_ch);
     
-            frame = movieData(:,:,f);
-            % 0-1へ正規化
-            if vmax > vmin
-                frame = (frame - vmin) / (vmax - vmin);
-            else
-                frame = zeros(size(frame));
+        [row, col] = ind2sub(size(AvedMap{id_ch}), idx_integ);
+        Pos = [row(:), col(:)];
+        Pos(:,1) = size(AvedMap{id_ch},1) -  Pos(:,1) +1;%1次元目反転
+        
+        %-------------------------------------------------------------------------------------
+        nFrame = size(MOV,4);
+        blockH = nPixBlock;
+        blockW = nPixBlock;
+        nRow = floor(size(MOV,1)/blockH);
+        nCol = floor(size(MOV,2)/blockW);
+        
+        %figure(h_ave); hold on;
+        for id_pos = 1:size(Pos,1)
+            r = Pos(id_pos,1);
+            c = Pos(id_pos,2); 
+        
+            if (r*blockH <= size(MOV,1))&&(c*blockH <= size(MOV,2))
+                MOV_split(:,:,:,id_pos) = ...
+                MOV((r-1)*blockH+1:r*blockH,...
+                    (c-1)*blockW+1:c*blockW,ch_analyze,1:min(nFrame,nFrameBlock));
             end
-            frame = max(0,min(1,frame));
-    
-            frame = uint8(frame * 255);
-            writeVideo(v, frame);
-    
+            %text((c-1)*blockW+1,size(MOV,1)-(r-1)*blockH+1,[num2str(id_pos) ':' num2str(Pos(id_pos,:))],'Color','w');
+            %text(c*blockW,size(MOV,1)-r*blockH,[num2str(id_pos)],'Color','w');%左右反転上下逆転
         end
-        close(v);
-        fprintf('Saved: %s\n', outFile);
-    
+        
+        %-------------------------------------------------------------------------------------
+        % 保存先フォルダ
+      
+        outDir = [path '\' tag, num2str(nFrame), 'Fr_', 'SplCh' num2str(ch_analyze)];
+        outDir = erase(outDir, {'.czi'});
+
+        if ~exist(outDir,'dir')
+            mkdir(outDir);
+        end
+        
+        if exist('MOV_split','var')
+            fps = 30; % フレームレート(適宜変更)
+            for id_pos = 1:size(MOV_split,4)
+            
+                % 動画データ取得
+                movieData = double(MOV_split(:,:,:,id_pos));
+                % 動画全体で輝度範囲を決定
+                vmin = min(movieData(:));
+                vmax = max(movieData(:));
+            
+                % AVIファイル作成
+                outFile = fullfile(outDir, sprintf([tag, '%03d_Ch' num2str(id_ch) '.avi'], id_pos));
+                outFile = erase(outFile, {'.czi'});
+            
+                v = VideoWriter(outFile,'Motion JPEG AVI');
+                v.FrameRate = fps;
+                open(v);
+            
+                % 各フレームを書き込み
+                nFrames = size(movieData,3);
+                for f = 1:nFrames
+            
+                    frame = movieData(:,:,f);
+                    % 0-1へ正規化
+                    if vmax > vmin
+                        frame = (frame - vmin) / (vmax - vmin);
+                    else
+                        frame = zeros(size(frame));
+                    end
+                    frame = max(0,min(1,frame));
+            
+                    frame = uint8(frame * 255);
+                    writeVideo(v, frame);
+            
+                end
+                close(v);
+                fprintf('Saved: %s\n', outFile);
+            
+            end
+            disp('All movies exported.');
+        end
     end
-    disp('All movies exported.');
 end
 
 

@@ -13,6 +13,8 @@ function [pn_CC, tag] = f_MakeMovieFilterSeq3x3_cube_GPU_nEncoder(pn_movie,varar
     Range_frame = [];%1:24;%2026_11_08
     keyword = '600ms';
     SelRank = {'A','S'};
+    nWorkers_manual = -1;
+    yn_batch_mode = 'n';
     %----------------------------------------------------------------------
     for ii = 1:nargin-1
         if strcmp(varargin{ii},'tag')
@@ -32,7 +34,7 @@ function [pn_CC, tag] = f_MakeMovieFilterSeq3x3_cube_GPU_nEncoder(pn_movie,varar
         if strcmp(varargin{ii},'MovieXYresize')%2026_10_08
             MovieXYresize = varargin{ii+1};
             if ~isempty(MovieXYresize)
-                tag = [tag '_Rsz' num2str(MovieXYresize(1))];
+                tag = [tag '_MovRsz' num2str(MovieXYresize(1))];
             end
         end
         if strcmp(varargin{ii},'XYsizeFinal')%2026_10_08
@@ -69,19 +71,60 @@ function [pn_CC, tag] = f_MakeMovieFilterSeq3x3_cube_GPU_nEncoder(pn_movie,varar
         if strcmp(varargin{ii},'fn_full_RFMap')
             fn_full_RFMap = varargin{ii+1};
         end
+        if strcmp(varargin{ii},'nWorkers_manual')
+            nWorkers_manual = varargin{ii+1};
+        end
+        if strcmp(varargin{ii},'yn_batch_mode')
+            yn_batch_mode = varargin{ii+1};
+        end
     end
     %----------------------------------------------------------------------
     % Loading DataBase for making encoders
 
     if ~isempty(fn_full_RFMap)% load modeled encoders
         load(fn_full_RFMap,'DataBase');
+
+        Range_str = '';
+        if isfield(DataBase{1},'Range')
+            Range = DataBase{1}.Range;% fields 'Side_range', 'Frame_range', 'Pole_range'
+            if ~isempty(Range.Side_range)
+                noteXY = [num2str(Range.Side_range(1)) '-' num2str(Range.Side_range(2))];
+            else
+                noteXY = '';
+            end
+            if ~isempty(Range.Frame_range)
+                noteT = [num2str(Range.Frame_range(1)) '-' num2str(Range.Frame_range(2))];
+            else
+                noteT = '';
+            end
+            if ~isempty(Range.Pole_range)
+                noteP = [num2str(Range.Pole_range(1)) '-' num2str(Range.Pole_range(2))];
+            else
+                noteP = '';
+            end
+    
+            Range_str = ['LimXY', noteXY,'Fr',noteT, 'Pole', noteP];
+            fprintf ('Range of XY, Frame, and Pole are %s\n',Range_str);
+        end
+
+        noteEncResz = '';
+        if isfield(DataBase{1},'ResizeXT_ratio')
+            noteEncResz = ['ReSc', '[' num2str(DataBase{1}.ResizeXT_ratio(1)),',', num2str(DataBase{1}.ResizeXT_ratio(2)) ']'];
+            fprintf('Encoder is resized by XY=%d Fr=%d', DataBase{1}.ResizeXT_ratio(1), DataBase{1}.ResizeXT_ratio(2));
+        end
+
         nFrame = size(DataBase{1}.input.RFMap,3);
         fprintf('nFrame of DataBase{1}.input.RFMap is %d\n',nFrame);
-        if isempty(Range_frame)
+
+
+        if  yn_batch_mode == 'y'
+            yn_autoset_Range_frame = [];
+        elseif isempty(Range_frame)
             yn_autoset_Range_frame = input('Range_frame is not defined, then Set nFrame of DataBase{1}.input.RFMap frame as Range_frame y/n []=y','s');
         else
             yn_autoset_Range_frame = 'n';%2026_11_08
         end
+
         if isempty(yn_autoset_Range_frame)
             yn_autoset_Range_frame = 'y';
         end
@@ -91,7 +134,13 @@ function [pn_CC, tag] = f_MakeMovieFilterSeq3x3_cube_GPU_nEncoder(pn_movie,varar
         fprintf('Selected Range_frame is %d-%d\n',Range_frame(1),Range_frame(end));
     
         if isempty(strfind(DataBase{1}.datasetname, keyword))
-            yn_clear_keyword = input(['DataBase does not include keyword=' keyword ' change keyword to include it? y/n []=y' ],'s');
+            
+            if yn_batch_mode == 'y'
+                yn_clear_keyword = [];
+            else
+                yn_clear_keyword = input(['DataBase does not include keyword=' keyword ' change keyword to include it? y/n []=y' ],'s');
+            end
+
             if isempty(yn_clear_keyword)
                 yn_clear_keyword = 'y';
             end
@@ -125,8 +174,12 @@ function [pn_CC, tag] = f_MakeMovieFilterSeq3x3_cube_GPU_nEncoder(pn_movie,varar
     end
     %----------------------------------------------------------------------
     % Configuration
-
-    yn_skip_fig = input('skip making figs y/n []=y\n','s' );
+    if  yn_batch_mode == 'y'
+        yn_skip_fig = 'y';
+    else
+        yn_skip_fig = input('skip making figs y/n []=y\n','s' );
+    end
+   
     if isempty(yn_skip_fig)
         yn_skip_fig = 'y';
     end
@@ -157,9 +210,13 @@ function [pn_CC, tag] = f_MakeMovieFilterSeq3x3_cube_GPU_nEncoder(pn_movie,varar
 
     MF = DataBase2Encoder(DataBase,'keyword',keyword,'SelRank',SelRank,'Range_frame',Range_frame,'yn_flip_T',yn_flip_T,'yn_invert_IM',yn_invert_IM);
 
-    [MF, addtag] = select_encoder(MF,'fn_full_RFMap',fn_full_RFMap);% select number of encoders
+    [MF, addtag] = select_encoder(MF,'fn_full_RFMap',fn_full_RFMap,'yn_batch_mode',yn_batch_mode);% select number of encoders
     tag = [tag, addtag];
-    tag = [tag,'_', num2str(size(MF.RFMap,1)), 'Pix'];%Side pix of an encoder
+
+    tag = [tag, '_Enc' Range_str];
+    tag = [tag,'SzXY', num2str(size(MF.RFMap,1))];%Side pix of an encoder
+    tag = [tag,'Fr', num2str(size(MF.RFMap,3))];%Frame# of an encoder
+    tag = [tag, noteEncResz];
 
     %----------------------------------------------------------------------
     % Modification of encorder properties
@@ -229,7 +286,12 @@ function [pn_CC, tag] = f_MakeMovieFilterSeq3x3_cube_GPU_nEncoder(pn_movie,varar
 
     List_avi = dir(fullfile(pn_movie,'*.avi'));
 
-    add_tag = input('any tag to add before timestamp? \n','s');
+    if yn_batch_mode == 'y'
+        add_tag = [];
+    else
+        add_tag = input('any tag to add before timestamp? \n','s');
+    end
+
     if ~isempty(add_tag)
         tag = [tag, '_' add_tag];   
     end
@@ -257,7 +319,11 @@ function [pn_CC, tag] = f_MakeMovieFilterSeq3x3_cube_GPU_nEncoder(pn_movie,varar
     fprintf('Available VRAM = %.2f GB\n', vRAM_GB);
     nWorkers = max(4,min(numPhysicalCores,floor(3.5*vRAM_GB/((XYsizeFinal(1)/200)^2))));
     fprintf('%d workers are available\n',nWorkers);
-    nWorkers_manual = input('Manual set nWorkers, just enter = auto\n');
+    if nWorkers_manual < 0
+        nWorkers_manual = input('Manual set nWorkers, just enter = auto\n');
+    else
+        nWorkers_manual = [];
+    end
     if ~isempty(nWorkers_manual)
         nWorkers = nWorkers_manual;
     end

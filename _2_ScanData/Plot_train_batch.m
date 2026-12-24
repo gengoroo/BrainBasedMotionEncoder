@@ -1,41 +1,78 @@
-function Plot_train_batch()
-    %------------------------------------------------------------
+function Plot_train_batch(varargin)
+
+    yn_beep = 'y';
+    for ii = 1:nargin
+        if strcmp(varargin{ii},'ListPn')
+            ListPn = varargin{ii+1};
+            pn_top = fileparts(ListPn{1});
+        end
+        if strcmp(varargin{ii},'filtersize')
+            filtersize = varargin{ii+1};
+        end
+        if strcmp(varargin{ii},'stride')
+            stride = varargin{ii+1};
+        end
+        if strcmp(varargin{ii},'List_rand')
+            List_rand = varargin{ii+1};
+        end
+        if strcmp(varargin{ii},'yn_fast_mode')
+            yn_fast_mode = varargin{ii+1};
+        end
+        if strcmp(varargin{ii},'nWorkers_manual')
+            nWorkers_manual = varargin{ii+1};
+        end
+        if strcmp(varargin{ii},'yn_beep')
+            yn_beep = varargin{ii+1};
+        end
+    end
+
     mfn = mfilename('fullpath');
     [pn_main, fn_main] = fileparts(mfn);
+    if ~exist('ListPn','var')
+        %------------------------------------------------------------        
+        addpath([pn_main,'\OffMatchAnalysis']);%2026_10_30; for 'make_imds_simple' is not accessible error 
+        %2026_10_30; for 'config_Layer' and 'calc_score' included 
     
-    addpath([pn_main,'\OffMatchAnalysis']);%2026_10_30; for 'make_imds_simple' is not accessible error 
-    %2026_10_30; for 'config_Layer' and 'calc_score' included 
-
-    pn_def = '';
-    fn_datalocation = [fn_main,'_datalocation.mat'];
-    if exist([pn_main '\' fn_datalocation],'file')
-        load([pn_main '\' fn_datalocation]);
+        pn_def = '';
+        fn_datalocation = [fn_main,'_datalocation.mat'];
+        if exist([pn_main '\' fn_datalocation],'file')
+            load([pn_main '\' fn_datalocation]);
+        end
+        try
+            pn_def = uigetdir(pn_def,'CC_var_hyper_3ChStack or CC_var_rev_hyper_3ChStack folder');
+        catch
+            pn_def = uigetdir('','CC_var_hyper_3ChStack or CC_var_rev_hyper_3ChStack folder');
+        end
+        save([pn_main '\' fn_datalocation],'pn_def');
+        %------------------------------------------------------------
+        fprintf('Select all "SliceOf1Ch*" folders\n');
+    
+        pn_top = pn_def;
+        ListPn = uigetdir2(pn_top, 'muliselect');
     end
-    try
-        pn_def = uigetdir(pn_def,'CC_var_hyper_3ChStack or CC_var_rev_hyper_3ChStack folder');
-    catch
-        pn_def = uigetdir('','CC_var_hyper_3ChStack or CC_var_rev_hyper_3ChStack folder');
-    end
-    save([pn_main '\' fn_datalocation],'pn_def');
-    %------------------------------------------------------------
-    fprintf('Select all "SliceOf1Ch*" folders\n');
-
-    pn_top = pn_def;
-    ListPn = uigetdir2(pn_top, 'muliselect');
 
     fprintf('Type enter only for default setting if "just enter" option is avaiable\n');
-    filtersize  = input('filtersize, [must be =sq(nEncoders) for hyper, size(Image,1)/sq(nEncoders) for rev-hyper (3),5,(7)...]\n');
-    stride  = input('stride, [must be = filtersize], just enter = same as filtersize\n');
+
+    if ~exist('filtersize','var')
+        filtersize  = input('filtersize, [must be =sq(nEncoders) for hyper, size(Image,1)/sq(nEncoders) for rev-hyper (3),5,(7)...]\n');
+    end
+    if ~exist('stride','var')
+        stride  = input('stride, [must be = filtersize], just enter = same as filtersize\n');
+    end
     if isempty(stride)
         stride = filtersize;
     end
     fn_exc_fullpath = 0;
     rand_use = 0;% randstate for selecting stepwise increment data
-    List_rand = input('Type List_rand init# to divide train vs validation, just enter = 10\n');% randstate for dividing train vs test, mutivalues OK
+    if ~exist('List_rand','var')
+        List_rand = input('Type List_rand init# to divide train vs validation, just enter = 10\n');% randstate for dividing train vs test, mutivalues OK
+    end
     if isempty(List_rand)
         List_rand = 10;
     end
-    yn_fast_mode = input('yn_fast_mode step0.01=>0.1, y/n, just enter = n\n','s');
+    if ~exist('yn_fast_mode','var')
+        yn_fast_mode = input('yn_fast_mode step0.01=>0.1, y/n, just enter = n\n','s');
+    end
     if isempty(yn_fast_mode)
         yn_fast_mode = 'n';
     end
@@ -54,7 +91,9 @@ function Plot_train_batch()
     fprintf('Avaiable vRAM is %.2fGB\n',g.AvailableMemory/(10^9));
     nWorkers = floor(g.AvailableMemory/(1.8*10^9));
     fprintf('%d workers can operate\n',nWorkers);
-    nWorkers_manual = input('Manual set nWorkers, just enter = auto\n');
+    if ~exist('nWorkers_manual','var')
+        nWorkers_manual = input('Manual set nWorkers, just enter = auto\n');
+    end
     if ~isempty(nWorkers_manual)
         nWorkers = nWorkers_manual;
     end
@@ -67,7 +106,9 @@ function Plot_train_batch()
     end
     WaitMessage.Destroy
 
-    FinishBeep;
+    if yn_beep == 'y'
+        FinishBeep;
+    end
     
     % integrate SliceOfCH*
     for ii = 1:numel(List_rand)

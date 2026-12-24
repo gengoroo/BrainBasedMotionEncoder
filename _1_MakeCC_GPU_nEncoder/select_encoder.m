@@ -1,15 +1,23 @@
 function [MF, addtag] = select_encoder(MF,varargin)
 
     fn_full_RFMap = 'C:a.txt';
+    yn_batch_mode = 'n';
     for ii = 1:nargin-1
         if strcmp('fn_full_RFMap', varargin{ii})
             fn_full_RFMap = varargin{ii+1};
+        end
+        if strcmp('yn_batch_mode', varargin{ii})
+            yn_batch_mode = varargin{ii+1};
         end
     end
 
     nFilter_all = size(MF.RFMap,4);
     fprintf('N of encoders are %d\n',nFilter_all);
-    selector = input('1:all encoders 2:Automatic selection by specifying N# of encoders 3:manual select []=1\n');
+    if yn_batch_mode == 'y'
+        selector = 1;
+    else
+        selector = input('1:all encoders 2:Automatic selection by specifying N# of encoders 3:manual select []=1\n');
+    end
     if isempty(selector)
         selector = 1;
     end

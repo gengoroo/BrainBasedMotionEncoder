@@ -3,7 +3,8 @@
 hold on;
 h=gcf;
 List_smooth = findall(h,'Type','Line','LineStyle','-');
-n_ave = input('Type n of movememeanm, just enter = 10');
+%n_ave = input('Type n of movememeanm, just enter = 10');
+n_ave = 10;
 if isempty(n_ave)
     n_ave = 10;
 end

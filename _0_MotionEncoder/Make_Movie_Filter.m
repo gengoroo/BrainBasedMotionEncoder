@@ -174,7 +174,7 @@ if ~exist([pn_save '\DataBase_filter.mat'],'file')
 end
 
 yn_save_heavy_fig = 'n';%時間がかかる
-yn_plot = input('\nyn_plot y/n []=skip \n','s');
+yn_plot = input('\nyn_plot y/n, just enter=n \n','s');
 %-------------------------------------------------------------------------
 %パラメータ
 Parameter.min_metric_std=2;
@@ -478,28 +478,52 @@ DataBase_SOM.Info_MOV_onoff_stack{id_data_som} = Info_MOV_onoff_stack;
 DataBase_SOM.ListData{id_data_som} = ListData;
 
 %エンコーダ手動選別　2026_11_01
-h_temp = figure;
-h_start = gcf;
+h_start_Number = max([0, findall(0, 'Type', 'figure').Number]) + 1;
 for id_wb = 1:numel(List_selectWB)
     fprintf('Configuration for %s center encoder\n',List_selectWB{id_wb});
     selectWB = List_selectWB{id_wb};
-    [List_sel.(selectWB), Max_side_temp, Max_frame_temp, Range_encoder.(selectWB), List_side, List_dur, Peak]= define_filter_size(MOV_onoff_stack.(selectWB));
 
-    %default_side = uint8(round(1.3*mode(List_side)));
-    %Max_side.(selectWB) = input(['Type Encoder side crop size, just enter: 1.3*mode(List_side)=' num2str(default_side) '\n']);
-    default_side = uint8(round(Peak.side));
-    Max_side.(selectWB) = input(['Type Encoder side crop size, just enter: SkewNormalPeak(data)=' num2str(Peak.side) '\n']);
-    if isempty(Max_side.(selectWB))
-        Max_side.(selectWB) = default_side;
+    counter_master = 0;
+    yn_continue_define_size = 'y';
+    fprintf('First step is limiting Encoders by their XY&Frame#, multiselect by repeating next\n');
+    while(yn_continue_define_size == 'y')
+        counter_master = counter_master + 1;
+        fprintf('Select #%d set of parameters\n',counter_master);
+
+        [List_sel.(selectWB), Max_side_temp, Max_frame_temp, Range_encoder.(selectWB), List_side, List_dur, Peak]= define_filter_size(MOV_onoff_stack.(selectWB));
+    
+        %default_side = uint8(round(1.3*mode(List_side)));
+        %Max_side.(selectWB) = input(['Type Encoder side crop size, just enter: 1.3*mode(List_side)=' num2str(default_side) '\n']);
+        default_side = uint8(round(Peak.side));
+        Max_side.(selectWB) = input(['Type Encoder side crop size (multi OK), just enter: SkewNormalPeak(data)=' num2str(Peak.side) '\n']);%2026.12.20
+        if isempty(Max_side.(selectWB))
+            Max_side.(selectWB) = default_side;
+        end
+    
+        default_frame = uint8(round(mode(List_dur)));
+        Max_frame.(selectWB) = input(['Type Encoder Frame crop size (multi OK), just enter: mode(List_dur)=' num2str(default_frame) '\n']);
+        if isempty(Max_frame.(selectWB))
+            Max_frame.(selectWB) = default_frame;
+        end
+    
+        % for scanning encoder size
+        counter = 0;
+        for kk = 1:numel(Max_frame.(selectWB))
+            for ii = 1:numel(Max_side.(selectWB))%2016.12.20
+                counter = counter + 1;
+                List_FilterSize.(selectWB)(counter,:) = [Max_side.(selectWB)(ii), Max_side.(selectWB)(ii), Max_frame.(selectWB)(kk)];%Size = max range
+            end
+        end
+    
+        %List_FilterSize.(selectWB) = [Max_side.(selectWB), Max_side.(selectWB), Max_frame.(selectWB)];%Size = max range
+        h=gcf;h.Name = [h.Name, selectWB, '-Cen Wdist'];
+
+        List_sel_stack(counter_master).(selectWB) = List_sel.(selectWB);
+        Range_encoder_stack(counter_master).(selectWB) = Range_encoder.(selectWB);
+        List_FilterSize_stack(counter_master).(selectWB) = List_FilterSize.(selectWB);
+        yn_continue_define_size = input('Add another set of parameter for screening? y/n, just enter = n','s');
     end
 
-    default_frame = uint8(round(mode(List_dur)));
-    Max_frame.(selectWB) = input(['Type Encoder Frame crop size, just enter: mode(List_dur)=' num2str(default_frame) '\n']);
-    if isempty(Max_frame.(selectWB))
-        Max_frame.(selectWB) = default_frame;
-    end
-    List_FilterSize.(selectWB) = [Max_side.(selectWB), Max_side.(selectWB), Max_frame.(selectWB)];%Size = max range
-    h=gcf;h.Name = [h.Name, selectWB, '-Cen Wdist'];
 end
 
 %SOM前処理指定
@@ -524,7 +548,7 @@ switch sel_SOM
         end
 end
 
-ResizeSide = input('Resize RFs?, if yes type pixel number of a suqre side, if not just enter\n');
+ResizeXT_ratio = input('To resize RF XY&T, type ratio (multi values OK [XY1,T1;XY2, T2]), if not just enter\n');
 yn_plot_som_plane = input('Show SOM plane y/n, takes time if RF is too many, just enter = n\n','s');
 if isempty(yn_plot_som_plane)
     yn_plot_som_plane = 'n';
@@ -534,17 +558,29 @@ integmode = 'distance';
 for id_wb = 1:numel(List_selectWB)
     selectWB = List_selectWB{id_wb};
 
-    MOV_onoff_all = MOV_onoff_stack.(selectWB);%エンコーダ選別データ取り込み　2026_11_01
-
-    MOV_onoff_sel = MOV_onoff_all(List_sel.(selectWB));%エンコーダ選別データ取り込み　2026_11_01
-
+    MOV_onoff_all = MOV_onoff_stack.(selectWB);%エンコーダ選別共通データ取り込み　2026_11_01
     Info_MOV_onoff = Info_MOV_onoff_stack.(selectWB);
-    Info_MOV_onoff_sel.size = Info_MOV_onoff.size(List_sel.(selectWB),:);%エンコーダ選別データ取り込み　2026_11_01
-    Info_MOV_onoff_sel.pix_max = Info_MOV_onoff.pix_max(List_sel.(selectWB));%エンコーダ選別データ取り込み　2026_11_01
-    Info_MOV_onoff_sel.pix_min = Info_MOV_onoff.pix_min(List_sel.(selectWB));%エンコーダ選別データ取り込み　2026_11_01
 
-    MOV_adjust= format_moviefilter(MOV_onoff_sel,'Info_MOV_onoff',Info_MOV_onoff_sel,'rep_value','specify','FilterSize',List_FilterSize.(selectWB),'ResizeSide',ResizeSide);%値指定 2026_11_01
-    %MOV_adjust= format_moviefilter(MOV_onoff_stack.(selectWB),'Info_MOV_onoff',Info_MOV_onoff_stack.(selectWB),'rep_value','mode');%サイズ調整、最頻値に合わせる 
+    nEncParaSet = numel(List_sel_stack);
+    counter = 0;
+    for id_paraset = 1:nEncParaSet
+
+        Range_encoder.(selectWB) = Range_encoder_stack(id_paraset).(selectWB);
+        List_sel.(selectWB) = List_sel_stack(id_paraset).(selectWB);
+        List_FilterSize.(selectWB) = List_FilterSize_stack(id_paraset).(selectWB);
+
+        MOV_onoff_sel = MOV_onoff_all(List_sel.(selectWB));%エンコーダ選別データ取り込み　2026_11_01
+        Info_MOV_onoff_sel.size = Info_MOV_onoff.size(List_sel.(selectWB),:);%エンコーダ選別データ取り込み　2026_11_01
+        Info_MOV_onoff_sel.pix_max = Info_MOV_onoff.pix_max(List_sel.(selectWB));%エンコーダ選別データ取り込み　2026_11_01
+        Info_MOV_onoff_sel.pix_min = Info_MOV_onoff.pix_min(List_sel.(selectWB));%エンコーダ選別データ取り込み　2026_11_01
+        scanpara = List_FilterSize.(selectWB);
+        for id_dataset = 1:size(List_FilterSize.(selectWB),1)%2026.12.20      
+            MOV_adjust= format_moviefilter(MOV_onoff_sel,'Info_MOV_onoff',Info_MOV_onoff_sel,'rep_value','specify','FilterSize',scanpara(id_dataset,:),'ResizeSide_ratio',[]);% Do not resize here
+            counter = counter + 1;
+            MOV_adjust_stack{counter} = MOV_adjust;
+            Range_encoder_serial(counter) = Range_encoder.(selectWB);%Range_encoder_stack(counter).Side_range;Range_encoder_stack(counter).Frame_range;Range_encoder_stack(counter).Pole_range;
+        end
+    end
 
     if yn_py == 'y'
         MOV_adjust_py = mod3.format_moviefilter(MOV_onoff_py, Info_MOV_onoff_py, rep_value='mode');
@@ -554,57 +590,75 @@ for id_wb = 1:numel(List_selectWB)
         %A = double(A_py);
     end
 
-    switch sel_SOM
-        case 1
-            %Model = cortical_som_train(MOV_adjust,pn_save);
-            Model = cortical_som_train(MOV_adjust,pn_save,'mapSize',mapSize,'miniBatchSize',miniBatchSize,'tagFig',[selectWB '-Cen']);
-            netSOM = Model.SOM;
-            [NodeMovie, ListNonNaN] = make_NodeMovie(MOV_adjust,Model,'integmode',integmode);%integmode: weight=synaptic weight, distance=node distance
-            MOV_som = cat(4, NodeMovie{:});
-            Embedding = Model.Embedding';
-        case 2
-            [MOV_som, rep_vec, netSOM, ListFig, SideEncoder]= som_movie_filter(MOV_adjust,'yn_normW',yn_normW,'yn_plot',yn_plot);%自己組織化して、入力と結果表示 2024.02.03 SideEncoder
-            Embedding = reshape(MOV_adjust,[],size(MOV_adjust,4))';
-
-        case 3
-            fprintf('Available N of encorders is %d\n', size(MOV_adjust,4));
-            nRndSelect = input(['How many encoders to use for ' selectWB '-centered encoder?, Should be square of an integer\n']);
-            if size(MOV_adjust,4) < nRndSelect
-                fprintf('Duplicated sampling because N encoder is less than 64\n');
-                rng(0);
-                ListSelect = randi(size(MOV_adjust,4),1,nRndSelect);%2026.12.16 duplicated selection
-            else
-                rng(0);
-                ListSelect = randperm(size(MOV_adjust,4),nRndSelect);%2026.12.16 non duplicated selection
-            end
-
-            MOV_som = MOV_adjust(:,:,:,ListSelect);
-    end
-    %MOV_som = align_RF_t(MOV_som,selectWB);
-
-    DataBase_SOM.(selectWB).MOV_som{id_data_som} = MOV_som;
-    DataBase_SOM.(selectWB).MOV_adjust{id_data_som} = MOV_adjust;
-    DataBase_SOM.(selectWB).SideEncoder = [size(MOV_adjust,1), size(MOV_adjust,2)];%SideEncoder;%2024.02.03 SideEncoder
-    if sel_SOM ==1 
-        DataBase_SOM.(selectWB).Model{id_data_som} = Model;
-    end
-    if (sel_SOM ==1)||(sel_SOM ==2)
-        DataBase_SOM.(selectWB).net{id_data_som} = netSOM;
-        DataBase_SOM.(selectWB).rep_vec{id_data_som} = netSOM.IW{1};%rep_vec;
-
-        figure;plotsomnd(netSOM);h=gcf;h.Name = [h.Name, selectWB, '-Cen Wdist'];
-        figure;plotsomhits(netSOM,Embedding);h=gcf;h.Name = [h.Name, selectWB, '-Cen hits'];
-        figure;plotsompos(netSOM,Embedding);h=gcf;h.Name = [h.Name, selectWB, '-Cen Wpos'];
-        if yn_plot_som_plane == 'y'
-            figure('Name',[selectWB, '-Cen planes']);plotsomplanes(netSOM);
+    nDataSet = numel(MOV_adjust_stack);
+    for id_dataset = 1:nDataSet%2026.12.20
+        MOV_adjust = MOV_adjust_stack{id_dataset};
+        switch sel_SOM
+            case 1
+                %Model = cortical_som_train(MOV_adjust,pn_save);
+                Model = cortical_som_train(MOV_adjust,pn_save,'mapSize',mapSize,'miniBatchSize',miniBatchSize,'tagFig',[selectWB '-Cen']);
+                netSOM = Model.SOM;
+                [NodeMovie, ListNonNaN] = make_NodeMovie(MOV_adjust,Model,'integmode',integmode);%integmode: weight=synaptic weight, distance=node distance
+                MOV_som = cat(4, NodeMovie{:});
+                Embedding = Model.Embedding';
+            case 2
+                load([pn_m, '\SOM_rng.mat'], 's');
+                rng(s);  % 保存した乱数状態を復元
+                [MOV_som, rep_vec, netSOM, ListFig, SideEncoder]= som_movie_filter(MOV_adjust,'yn_normW',yn_normW,'yn_plot',yn_plot);%自己組織化して、入力と結果表示 2024.02.03 SideEncoder
+                Embedding = reshape(MOV_adjust,[],size(MOV_adjust,4))';
+    
+            case 3
+                fprintf('Available N of encorders is %d\n', size(MOV_adjust,4));
+                nRndSelect = input(['How many encoders to use for ' selectWB '-centered encoder?, Should be square of an integer\n']);
+                if size(MOV_adjust,4) < nRndSelect
+                    fprintf('Duplicated sampling because N encoder is less than 64\n');
+                    rng(0);
+                    ListSelect = randi(size(MOV_adjust,4),1,nRndSelect);%2026.12.16 duplicated selection
+                else
+                    rng(0);
+                    ListSelect = randperm(size(MOV_adjust,4),nRndSelect);%2026.12.16 non duplicated selection
+                end
+    
+                MOV_som = MOV_adjust(:,:,:,ListSelect);
         end
+
+        DataBase_SOM(id_dataset).(selectWB).MOV_som{id_data_som} = MOV_som;
+        DataBase_SOM(id_dataset).(selectWB).MOV_adjust{id_data_som} = MOV_adjust;
+        DataBase_SOM(id_dataset).(selectWB).SideEncoder = [size(MOV_adjust,1), size(MOV_adjust,2)];%SideEncoder;%2024.02.03 SideEncoder
+        DataBase_SOM(id_dataset).(selectWB).Range_encoder = Range_encoder_serial(id_dataset);% fields 'Side_range', 'Frame_range', 'Pole_range'
+
+        if sel_SOM ==1 
+            DataBase_SOM(id_dataset).(selectWB).Model{id_data_som} = Model;
+        end
+        if (sel_SOM ==1)||(sel_SOM ==2)
+            DataBase_SOM(id_dataset).(selectWB).net{id_data_som} = netSOM;
+            DataBase_SOM(id_dataset).(selectWB).rep_vec{id_data_som} = netSOM.IW{1};%rep_vec;
+        end
+
+        if nDataSet == 1
+            if (sel_SOM ==1)||(sel_SOM ==2)
+                figure;plotsomnd(netSOM);h=gcf;h.Name = [h.Name, selectWB, '-Cen Wdist'];
+                figure;plotsomhits(netSOM,Embedding);h=gcf;h.Name = [h.Name, selectWB, '-Cen hits'];
+                figure;plotsompos(netSOM,Embedding);h=gcf;h.Name = [h.Name, selectWB, '-Cen Wpos'];
+                if yn_plot_som_plane == 'y'
+                    figure('Name',[selectWB, '-Cen planes']);plotsomplanes(netSOM);
+                end
+            end
+        end
+
     end
+
 end
+
+if ~isempty(ResizeXT_ratio)%2026.12.21
+    DataBase_SOM = rescale_DataBase_SOM(DataBase_SOM, List_selectWB, ResizeXT_ratio);
+end
+
 h_end = gcf;
 save([pn_save '\DataBase_SOM.mat'],'DataBase_SOM');
 pn_save_som = [pn_save '\SOM'];
 mkdir(pn_save_som);
-for ii = h_start.Number+1:h_end.Number
+for ii = h_start_Number:h_end.Number
     h = figure(ii);
     saveas(h,[pn_save_som '\' h.Name '.fig'],'fig');
 end
@@ -612,56 +666,70 @@ end
 %-------------------------------------------------------------------------
 id_data_som = 1;%input('Type som_data# to generate DataBase{id_dataset=1}\n');
 fprintf('id_data_som=%d is used to generate DataBase{id_dataset=1}\n',id_data_som);
-id_dataset = 1;
+%id_dataset = 1;
 clear DataBase;
 for id_wb = 1:numel(List_selectWB)
     selectWB = List_selectWB{id_wb};
     fprintf('\n%s-Centered Encoders\n',selectWB);
+
+    for id_dataset = 1:numel(DataBase_SOM)
     
-    DataBase{id_dataset}.input.RFMap = DataBase_SOM.(selectWB).MOV_som{id_data_som};
-    DataBase{id_dataset}.input.SideEncoder = DataBase_SOM.(selectWB).SideEncoder;
-    DataBase{id_dataset}.yn_good = ones(size(DataBase{id_dataset}.input.RFMap,4),1);
-    DataBase{id_dataset}.Rank = repmat({'A'}, 1,size(DataBase{id_dataset}.input.RFMap,4));
-    DataBase{id_dataset}.datasetname = 'SOM';
-    DataBase{id_dataset}.List_FilterSize = List_FilterSize;
-    DataBase{id_dataset}.List_sel = List_sel;
-    DataBase{id_dataset}.Range = Range_encoder;
+        DataBase{id_dataset}.input.RFMap = DataBase_SOM(id_dataset).(selectWB).MOV_som{id_data_som};
+        DataBase{id_dataset}.input.SideEncoder = DataBase_SOM(id_dataset).(selectWB).SideEncoder;
+        DataBase{id_dataset}.yn_good = ones(size(DataBase{id_dataset}.input.RFMap,4),1);
+        DataBase{id_dataset}.Rank = repmat({'A'}, 1,size(DataBase{id_dataset}.input.RFMap,4));
+        DataBase{id_dataset}.datasetname = 'SOM';
+        DataBase{id_dataset}.List_FilterSize = List_FilterSize;
+        DataBase{id_dataset}.List_sel = List_sel;
+        %DataBase{id_dataset}.Range = Range_encoder;
+        DataBase{id_dataset}.Range = DataBase_SOM(id_dataset).(selectWB).Range_encoder;% fields 'Side_range', 'Frame_range', 'Pole_range'
 
-    save([pn_save '\DataBase_RFMap_' selectWB '.mat'],'DataBase');
-
-    h_start = gcf;
-    for id_map = 1:size(DataBase{id_dataset}.input.RFMap,4)
-        figure('Name',[selectWB '-Centered RF Map#' num2str(id_map)]);
-        nFrame = size(DataBase{id_dataset}.input.RFMap,3);
-        for id_frame = 1:nFrame
-            range = max(abs(reshape(DataBase{id_dataset}.input.RFMap(:,:,:,id_map),[],1)));
-            subplot(1,nFrame,id_frame);
-            im = DataBase{id_dataset}.input.RFMap(:,:,id_frame,id_map);
-            imagesc(im);
-            if ~isnan(min(im(:)))&&~isnan(max(im(:)))
-                clim([-range, range]);
-            end
+        if isfield(DataBase_SOM(id_dataset).(selectWB), 'ResizeXT_ratio')%2026.12.21　フィールドがあったらコピー
+            DataBase{id_dataset}.ResizeXT_ratio = DataBase_SOM(id_dataset).(selectWB).ResizeXT_ratio;
         end
+    
+        save([pn_save '\DataBase_RFMap_' selectWB '.mat'],'DataBase');
+    
+        if numel(DataBase_SOM) == 1
+            h_start = gcf;
+            for id_map = 1:size(DataBase{id_dataset}.input.RFMap,4)
+                figure('Name',[selectWB '-Centered RF Map#' num2str(id_map)]);
+                nFrame = size(DataBase{id_dataset}.input.RFMap,3);
+                for id_frame = 1:nFrame
+                    range = max(abs(reshape(DataBase{id_dataset}.input.RFMap(:,:,:,id_map),[],1)));
+                    subplot(1,nFrame,id_frame);
+                    im = DataBase{id_dataset}.input.RFMap(:,:,id_frame,id_map);
+                    imagesc(im);
+                    if ~isnan(min(im(:)))&&~isnan(max(im(:)))
+                        clim([-range, range]);
+                    end
+                end
+            end
+            h_end = gcf;
+            fig_organizer(h_start.Number:h_end.Number);
+        end
+
     end
-    h_end = gcf;
-    fig_organizer(h_start.Number:h_end.Number);
 end
 
-for id_wb = 1:numel(List_selectWB)
-    selectWB = List_selectWB{id_wb};
-    fprintf('\nReading %s-Centered Encoders\n',selectWB);
-
-    ListGood = input('Type RF# list [=DataBase{id_dataset=1}.input.RFMap(:,:,:,RF# to use);] to use as encoders, others will be deleted, just enter=use all\n');
-    if isempty(ListGood)
-        ListGood = 1:size(DataBase{id_dataset}.input.RFMap,4);
+if numel(DataBase) == 1
+    id_dataset = 1;
+    for id_wb = 1:numel(List_selectWB)
+        selectWB = List_selectWB{id_wb};
+        fprintf('\nReading %s-Centered Encoders\n',selectWB);
+    
+        ListGood = input('Type RF# list [=DataBase{id_dataset=1}.input.RFMap(:,:,:,RF# to use);] to use as encoders, others will be deleted, just enter=use all\n');
+        if isempty(ListGood)
+            ListGood = 1:size(DataBase{id_dataset}.input.RFMap,4);
+        end
+    
+        load([pn_save '\DataBase_RFMap_' selectWB '.mat'],'DataBase');
+        %上書き
+        DataBase{id_dataset}.input.RFMap = DataBase{id_dataset}.input.RFMap(:,:,:,ListGood);
+        DataBase{id_dataset}.yn_good = DataBase{id_dataset}.yn_good(ListGood);
+        DataBase{id_dataset}.Rank = DataBase{id_dataset}.Rank(ListGood);
+        save([pn_save '\DataBase_RFMap_' selectWB '.mat'],'DataBase','ListGood');
     end
-
-    load([pn_save '\DataBase_RFMap_' selectWB '.mat'],'DataBase');
-    %上書き
-    DataBase{id_dataset}.input.RFMap = DataBase{id_dataset}.input.RFMap(:,:,:,ListGood);
-    DataBase{id_dataset}.yn_good = DataBase{id_dataset}.yn_good(ListGood);
-    DataBase{id_dataset}.Rank = DataBase{id_dataset}.Rank(ListGood);
-    save([pn_save '\DataBase_RFMap_' selectWB '.mat'],'DataBase','ListGood');
 end
 %-------------------------------------------------------------------------
 %-------------------------------------------------------------------------

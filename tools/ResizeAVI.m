@@ -17,7 +17,8 @@ end
 %-------------------------------------------------------------------------
 
 inputFolder = pn_def;
-outputFolder = [fileparts(inputFolder), '\AVI_Resized'];
+[pn_parent, pn_current] = fileparts(inputFolder);
+outputFolder = [pn_parent, '\' pn_current '_Resized'];
 outputSize = input('Type [Height, Width] size in a vector');
 
 if ~exist(outputFolder, 'dir')
@@ -25,11 +26,18 @@ if ~exist(outputFolder, 'dir')
 end
 
 % Get AVI files
-files = dir(fullfile(inputFolder, '*.avi'));
+folder_structure = input('1: In this filder 2: In subfolders [export to single folder] \n');
+switch folder_structure
+    case 1
+        files = dir(fullfile(inputFolder, '*.avi'));
+    case 2
+        files = dir(fullfile(inputFolder, '*', '*.avi'));
+end
+
 
 for i = 1:numel(files)
 
-    inputFile = fullfile(inputFolder, files(i).name);
+    inputFile = fullfile(files(i).folder, files(i).name);
     outputFile = fullfile(outputFolder, files(i).name);
 
     v = VideoReader(inputFile);

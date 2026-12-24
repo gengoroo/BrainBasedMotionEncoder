@@ -4,9 +4,13 @@ function fn_full_CC_hyper_stack = f_Make_hyper_CC_var3X3_rev2_f1(pn_CC,varargin)
 
     yn_output_unused_data = 'n';
     yn_skip_fig = 'n';
+    fn_tag = [];
     for ii = 1:nargin-1
         if strcmp(varargin{ii},'yn_skip_fig')
             yn_skip_fig = varargin{ii+1};
+        end
+        if strcmp(varargin{ii},'fn_tag')
+            fn_tag = varargin{ii+1};
         end
     end
 
@@ -453,7 +457,9 @@ function fn_full_CC_hyper_stack = f_Make_hyper_CC_var3X3_rev2_f1(pn_CC,varargin)
 
 
     nVote = size(CC_var_rev_hyper_stack,3)/nCh;
-    parfor id_vote = 1:nVote
+    %delete(gcp('nocreate'));
+    %parfor id_vote = 1:nVote
+    for id_vote = 1:nVote% to avoid out of memory 2026.12.19
         %ListCh = (nCh*id_vote-1):nCh*id_vote;% for cube, error correct
         ListCh = (1+nCh*(id_vote-1)):(nCh*id_vote);% for cube, error correct 2026.12.09
 

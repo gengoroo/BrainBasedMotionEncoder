@@ -5,18 +5,10 @@ function [List_sel, max_side , max_frame, Range, List_side, List_dur, Peak]= def
     List_temp = List;
     yn_stop = 'n';
     Range = [];
-    while(yn_stop ~= 'y')
-        [idx, max_side, max_frame, Range, Peak] = f_define_filter_size(MOV_onoff(List_temp),'Range',Range);
-        List_temp = List_temp(idx);
-        yn_stop = input('Stop selection y/n, just enter = y?','s');
-        if isempty(yn_stop)
-            yn_stop = 'y';
-        end
-        if yn_stop == 'n'
-            h=gcf;close(h);
-        end
-    end
-    List_sel = List_temp;
+
+    [idx, max_side, max_frame, Range, Peak] = f_define_filter_size(MOV_onoff(List_temp),'Range',Range);
+    List_sel = List_temp(idx);
+
     for id_mov=1:numel(List_sel)
         mov = MOV_onoff{List_sel(id_mov)};
         List_side(id_mov) = size(mov,1);
