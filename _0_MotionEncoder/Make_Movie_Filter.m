@@ -67,6 +67,11 @@ switch select_mode
             yn_grandparent = 'n';
         end
         n_pick = input('How many movies per category\n');
+        frame_limit = input('How many max frames inport from per movie, just enter = 100000 [all]\n');%2026.12.24
+        if isempty(frame_limit)%2026.12.24
+            frame_limit = 100000;
+        end
+        n_limit_SIFt = input('How many feature points to pick, ex500 just enter = use all\n');%2026.12.24
 
         if yn_grandparent == 'y'
             d = dir(pn_movie_top);
@@ -154,9 +159,11 @@ if exist('List_fn_mov_cat','var')
     open(v);
     for id_movie = 1:numel(List_fn_mov_cat)
         v_add = VideoReader([List_pn_mov_cat{id_movie}, '\',  List_fn_mov_cat{id_movie}]);
-        while hasFrame(v_add)
+        n = 0;%2026.12.24
+        while hasFrame(v_add) && n < frame_limit%2026.12.24
             frame_add = readFrame(v_add);
             writeVideo(v, frame_add);
+            n = n + 1;%2026.12.24
         end
     end
     close(v);
@@ -318,6 +325,15 @@ for id_wb = 1:numel(List_selectWB)
 		        Points_Traj_search_py = Points_Traj_py.black;
                 Salient_ref_py = Salient_white_py;
             end
+    end
+    if ~isempty(n_limit_SIFt)%2026.12.24
+        rng(0);
+        n_SIFT_total = numel(Salient_ref.id_feature);
+        Idx = randsample(n_SIFT_total, n_limit_SIFt, n_limit_SIFt > n_SIFT_total);
+        Salient_ref.id_feature = Salient_ref.id_feature(Idx);
+        Salient_ref.Pos =Salient_ref.Pos(Idx,:);
+        Salient_ref.Scale = Salient_ref.Scale(Idx);
+        Salient_ref.Metric = Salient_ref.Metric(Idx);
     end
     %-------------------------------------------------------------------------
     PairOverlap = find_overlap(Salient_ref, All_search, All_ref,'Range',Parameter.Range);%重なるペアを探す

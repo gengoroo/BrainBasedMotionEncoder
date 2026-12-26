@@ -19,8 +19,8 @@ catch
 end
 save([pn_main '\' fn_datalocation],'pn_def');
 %------------------------------------------------------------
-filtersize  = input('filtersize, [must be =sq(nEncoders) for hyper, size(Image,1)/sq(nEncoders) for rev-hyper (3),5,(7)...]\n');
-stride  = input('stride, [must be = filtersize], just enter = same as filtersize\n');
+filtersize  = input('filtersize, [hyper:sq(nEncoders), rev-hyper:sq(nGrid)/ scalar=same values, vector=specify each\n');
+stride  = input('stride, just enter: stride=filtersize [typical]/ scalar=same values, vector=specify each\n');
 
 if isempty(stride)
     stride = filtersize;
@@ -45,6 +45,25 @@ end
 ListPn_super = uigetdir2(pn_def, 'muliselect');
 ListPn_sub = uigetdir2(ListPn_super{1}, 'muliselect');
 
+if isscalar(filtersize)
+    List_filtersize = repmat(filtersize,1,numel(ListPn_super));
+else
+    List_filtersize = filtersize;
+end
+
+if isscalar(stride)
+    List_stride = repmat(stride,1,numel(ListPn_super));
+else
+    List_stride = stride;
+end
+
+if numel(List_filtersize) ~= numel(ListPn_super)
+    error('filtersizes are not provided properly\n');
+end
+if numel(List_stride) ~= numel(ListPn_super)
+    error('strides are not provided properly\n');
+end
+
 for id_super = 1:numel(ListPn_super)
     fprintf('Current: %s\n',ListPn_super{id_super});
     for id_sub = 1:numel(ListPn_sub)
@@ -52,7 +71,7 @@ for id_super = 1:numel(ListPn_super)
         [void, b2] = fileparts(a);
         ListPn{id_sub} = [ListPn_super{id_super}, '\' b2 '\' b1];
     end
-    Plot_train_batch('ListPn',ListPn,'filtersize',filtersize,'stride',stride,...
+    Plot_train_batch('ListPn',ListPn,'filtersize',List_filtersize(id_super),'stride',List_stride(id_super),...
         'List_rand',List_rand,'yn_fast_mode',yn_fast_mode,'nWorkers_manual',...
         nWorkers_manual,'yn_beep','n');
 
